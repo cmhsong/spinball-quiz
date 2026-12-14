@@ -1,7 +1,7 @@
 /* 스핀볼 퀴즈 — 물리 엔진: Matter.js (https://github.com/liabru/matter-js, MIT) */
 (() => {
   'use strict';
-  const { Engine, Bodies, Body, Composite } = Matter;
+  const { Engine, Bodies, Body, Composite, Events } = Matter;
   const $ = (sel) => document.querySelector(sel);
 
   const STORAGE_KEY = 'spinball-questions-v1';
@@ -62,6 +62,97 @@
     }
   })();
 
+  /* ---------- 소리 (Web Audio로 직접 합성, 별도 음원 파일 없음) ---------- */
+  let actx = null, rumbleGain = null, lastClack = 0;
+
+  function initAudio() {
+    if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      actx = new AC();
+      // 구르는 소리: 낮게 걸러 낸 잡음을 계속 돌리고, 음량만 켰다 껐다 함
+      const buf = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate);
+      const d = buf.getChannelData(0);
+      let v = 0;
+      for (let i = 0; i < d.length; i++) {
+        v = (v + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+        d[i] = v * 3.5;
+      }
+      const src = actx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const lp = actx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 480;
+      const lfo = actx.createOscillator();   // 덜컹거리는 느낌
+      lfo.frequency.value = 7;
+      const lfoGain = actx.createGain();
+      lfoGain.gain.value = 160;
+      lfo.connect(lfoGain);
+      lfoGain.connect(lp.frequency);
+      rumbleGain = actx.createGain();
+      rumbleGain.gain.value = 0;
+      src.connect(lp);
+      lp.connect(rumbleGain);
+      rumbleGain.connect(actx.destination);
+      src.start();
+      lfo.start();
+    } catch (e) { actx = null; }
+  }
+
+  function setRumble(on) {
+    if (!actx || !rumbleGain) return;
+    const t = actx.currentTime;
+    rumbleGain.gain.cancelScheduledValues(t);
+    rumbleGain.gain.setTargetAtTime(on && prefs.sound ? 0.6 : 0, t, on ? 0.12 : 0.25);
+  }
+
+  // 공끼리·공과 벽이 부딪힐 때 나는 "딱" 소리
+  function clack(strength) {
+    if (!actx || !prefs.sound || actx.state !== 'running') return;
+    const now = actx.currentTime;
+    if (now - lastClack < 0.035) return;
+    lastClack = now;
+    const o = actx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1300 + Math.random() * 900, now);
+    o.frequency.exponentialRampToValueAtTime(450, now + 0.05);
+    const g = actx.createGain();
+    g.gain.setValueAtTime(Math.min(0.22, 0.02 + strength * 0.012), now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+    o.connect(g);
+    g.connect(actx.destination);
+    o.start(now);
+    o.stop(now + 0.08);
+  }
+
+  // 공이 뽑혀 나올 때 "뿅" 소리
+  function popSound() {
+    if (!actx || !prefs.sound) return;
+    const now = actx.currentTime;
+    const o = actx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(420, now);
+    o.frequency.exponentialRampToValueAtTime(1250, now + 0.16);
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.3, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
+    o.connect(g);
+    g.connect(actx.destination);
+    o.start(now);
+    o.stop(now + 0.34);
+  }
+
+  Events.on(engine, 'collisionStart', (ev) => {
+    if (!actx) return;
+    for (const p of ev.pairs) {
+      const a = p.bodyA.velocity, b = p.bodyB.velocity;
+      const rv = Math.hypot(a.x - b.x, a.y - b.y);
+      if (rv > 2.2) clack(rv);
+    }
+  });
+
   /* ---------- 게임 상태 ---------- */
   let deck = [];      // 게임에 쓰는 문제 [{q, a, no, color}]
   let balls = [];     // 통 안의 공 [{body, item}]
@@ -100,12 +191,16 @@
     if (spinning || balls.length === 0 || current || multiOpen) return;
     spinning = true;
     spinUntil = performance.now() + 2600;
+    initAudio();
+    setRumble(true);
     setNotice('두구두구두구…');
     refreshUI();
   }
 
   function pick() {
     spinning = false;
+    setRumble(false);
+    popSound();
     const multi = prefs.mode === 'multi';
     // 기본형은 1개, 응용형은 학생 수만큼(남은 공이 모자라면 남은 만큼) 동시에 뽑음
     const count = multi ? Math.min(prefs.players, balls.length) : 1;
@@ -584,7 +679,7 @@
 
   /* ---------- 화면 크기 · 글자 크기 ---------- */
   const PREF_KEY = 'spinball-prefs-v1';
-  const prefs = { stage: 520, qsize: 28, mode: 'basic', players: 4, names: [] };
+  const prefs = { stage: 520, qsize: 28, mode: 'basic', players: 4, names: [], sound: true };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_KEY)) || {}); } catch (e) { /* 무시 */ }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || lo));
 
@@ -593,6 +688,8 @@
     prefs.qsize = clamp(prefs.qsize, 16, 96);
     prefs.players = Math.round(clamp(prefs.players, 2, 8));
     if (prefs.mode !== 'multi') prefs.mode = 'basic';
+    prefs.sound = prefs.sound !== false;
+    $('#soundBtn').textContent = prefs.sound ? '🔊 소리 켜짐' : '🔇 소리 꺼짐';
     prefs.names = (Array.isArray(prefs.names) ? prefs.names : []).slice(0, 8).map((n) => String(n ?? '').slice(0, 12));
     document.documentElement.style.setProperty('--stage', prefs.stage + 'px');
     document.documentElement.style.setProperty('--qsize', prefs.qsize + 'px');
@@ -648,6 +745,12 @@
   $('#printBtn').addEventListener('click', () => printQuestions(false));
   $('#printAnsBtn').addEventListener('click', () => printQuestions(true));
   $('#bulkBtn').addEventListener('click', bulkAdd);
+  $('#soundBtn').addEventListener('click', () => {
+    prefs.sound = !prefs.sound;
+    applyPrefs();
+    if (prefs.sound) initAudio();
+    setRumble(spinning);
+  });
   $('#modeBasic').addEventListener('click', () => setMode('basic'));
   $('#modeMulti').addEventListener('click', () => setMode('multi'));
   $('#plDown').addEventListener('click', () => setPlayers(prefs.players - 1));
