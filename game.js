@@ -163,6 +163,14 @@
   let ballR = 30;
   let dirty = false;  // 편집 후 게임 재구성이 필요한지
   let multiOpen = false;   // 응용형 동시 풀이 창이 열려 있는지
+  let startNote = '';      // 새 게임을 시작할 때 보여 준 안내
+
+  // 응용형에서 이미 뽑은 문제 기록: 다시 시작·새로고침을 해도 같은 문제가 또 나오지 않게 함
+  const USED_KEY = 'spinball-used-v1';
+  let used = new Set();
+  try { used = new Set(JSON.parse(localStorage.getItem(USED_KEY)) || []); } catch (e) { /* 무시 */ }
+  const saveUsed = () => { try { localStorage.setItem(USED_KEY, JSON.stringify([...used])); } catch (e) { /* 무시 */ } };
+  const keyOf = (x) => normalize(x.q) + '§' + normalize(x.a);
   let multiReveals = [];   // 응용형 창의 카드별 정답 보기 함수
 
   function newGame() {
@@ -171,7 +179,31 @@
     deck = valid.map((x, i) => ({ q: x.q.trim(), a: x.a.trim(), no: i + 1, color: colorOf(i, valid.length) }));
     // 공 크기: 처음 크기보다 20% 크게
     ballR = Math.max(13.2, Math.min(40.8, (R * 0.6) / Math.sqrt(Math.max(deck.length, 1))));
-    balls = deck.map((item) => {
+    // 응용형: 이미 뽑았던 문제와 내용이 똑같은 중복 문제는 통에 넣지 않음
+    let playable = deck;
+    startNote = '';
+    if (prefs.mode === 'multi') {
+      const fresh = (skipUsed) => {
+        const seen = new Set();
+        return deck.filter((it) => {
+          const k = keyOf(it);
+          if (seen.has(k) || (skipUsed && used.has(k))) return false;
+          seen.add(k);
+          return true;
+        });
+      };
+      playable = fresh(true);
+      const all = fresh(false);
+      if (playable.length === 0 && all.length > 0) {
+        used.clear();
+        saveUsed();
+        playable = all;
+        startNote = '모든 문제를 한 번씩 풀었습니다. 모든 공을 다시 넣고 시작합니다.';
+      } else if (playable.length < all.length) {
+        startNote = '이미 푼 문제 ' + (all.length - playable.length) + '개는 빼고, 아직 안 뽑힌 공 ' + playable.length + '개로 이어서 합니다.';
+      }
+    }
+    balls = playable.map((item) => {
       const ang = Math.random() * Math.PI * 2;
       const dist = Math.sqrt(Math.random()) * (R - ballR - 12);
       const body = Bodies.circle(C + Math.cos(ang) * dist, C + Math.sin(ang) * dist, ballR, {
@@ -185,6 +217,7 @@
     current = null;
     dirty = false;
     refreshUI();
+    if (startNote) setNotice(startNote);
   }
 
   function spin() {
@@ -212,6 +245,7 @@
       entries.push({ item: ball.item, status: null, player: multi ? p : null });
     }
     drawn.push(...entries);
+    if (multi) { entries.forEach((e) => used.add(keyOf(e.item))); saveUsed(); }
     setNotice('');
     refreshUI();
     if (multi) openMulti(entries);
@@ -305,6 +339,7 @@
     $('#modeMulti').classList.toggle('on', multi);
     $('#playerCtl').classList.toggle('hidden', !multi);
     $('#playerCard').classList.toggle('hidden', !multi);
+    $('#refillBtn').classList.toggle('hidden', !multi);
     $('#plCount').textContent = prefs.players;
     $('#guide').textContent = multi
       ? '응용형: ① 학생 수 정하기 → ② [돌리기!] 누르면 학생 수만큼 공이 동시에 나옴 → ③ 각자 자기 문제 풀기'
@@ -338,6 +373,7 @@
     if (!spinning) {
       if (deck.length === 0) setNotice('문제가 없습니다. [문제 편집]에서 문제를 입력해 주세요.');
       else if (balls.length === 0) setNotice('🎉 모든 공을 뽑았습니다! [다시 시작]을 누르면 새 게임이 시작됩니다.');
+      else if (multi && balls.length < prefs.players) setNotice('남은 공이 ' + balls.length + '개라서 다음에는 ' + balls.length + '명만 뽑습니다.');
     }
 
     const box = $('#history');
@@ -547,7 +583,7 @@
     applyPrefs();
     const restarted = drawn.length > 0;
     newGame();
-    if (restarted) setNotice((mode === 'multi' ? '응용형' : '기본형') + '으로 바꾸고 새 게임을 시작했습니다.');
+    if (restarted && !startNote) setNotice((mode === 'multi' ? '응용형' : '기본형') + '으로 바꾸고 새 게임을 시작했습니다.');
   }
 
   function setPlayers(n) {
@@ -745,6 +781,13 @@
   $('#printBtn').addEventListener('click', () => printQuestions(false));
   $('#printAnsBtn').addEventListener('click', () => printQuestions(true));
   $('#bulkBtn').addEventListener('click', bulkAdd);
+  $('#refillBtn').addEventListener('click', () => {
+    if (spinning) return;
+    used.clear();
+    saveUsed();
+    newGame();
+    setNotice('모든 공을 다시 넣었습니다.');
+  });
   $('#soundBtn').addEventListener('click', () => {
     prefs.sound = !prefs.sound;
     applyPrefs();
