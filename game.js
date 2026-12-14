@@ -439,11 +439,11 @@
 
   function setMode(mode) {
     if (spinning || mode === prefs.mode) return;
-    if (drawn.length > 0 && !confirm('게임 방식을 바꾸면 처음부터 다시 시작합니다. 바꿀까요?')) return;
     prefs.mode = mode;
     applyPrefs();
-    setNotice('');
+    const restarted = drawn.length > 0;
     newGame();
+    if (restarted) setNotice((mode === 'multi' ? '응용형' : '기본형') + '으로 바꾸고 새 게임을 시작했습니다.');
   }
 
   function setPlayers(n) {
