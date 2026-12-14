@@ -221,8 +221,17 @@
         const mine = drawn.filter((d) => d.player === p);
         const row = document.createElement('div');
         row.className = 'pscore';
-        const name = document.createElement('span');
-        name.textContent = playerName(p);
+        const name = document.createElement('input');
+        name.type = 'text';
+        name.maxLength = 12;
+        name.value = playerName(p);
+        name.title = '눌러서 이름 수정';
+        name.setAttribute('aria-label', (p + 1) + '번째 학생 이름');
+        name.addEventListener('focus', () => name.select());
+        // 입력 중에는 저장만 하고, 입력을 마치면 화면(뽑은 공 목록 등)에 반영
+        name.addEventListener('input', () => { prefs.names[p] = name.value; applyPrefs(); });
+        name.addEventListener('change', () => refreshUI());
+        name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
         const sc = document.createElement('span');
         sc.textContent = '⭕ ' + mine.filter((d) => d.status === 'correct').length
           + '   ❌ ' + mine.filter((d) => d.status === 'wrong').length;
@@ -355,7 +364,7 @@
   }
 
   /* ---------- 응용형: 여러 학생 동시 풀이 ---------- */
-  const playerName = (p) => '학생 ' + (p + 1);
+  const playerName = (p) => String(prefs.names[p] || '').trim() || '학생 ' + (p + 1);
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -575,7 +584,7 @@
 
   /* ---------- 화면 크기 · 글자 크기 ---------- */
   const PREF_KEY = 'spinball-prefs-v1';
-  const prefs = { stage: 520, qsize: 28, mode: 'basic', players: 4 };
+  const prefs = { stage: 520, qsize: 28, mode: 'basic', players: 4, names: [] };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_KEY)) || {}); } catch (e) { /* 무시 */ }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || lo));
 
@@ -584,6 +593,7 @@
     prefs.qsize = clamp(prefs.qsize, 16, 96);
     prefs.players = Math.round(clamp(prefs.players, 2, 8));
     if (prefs.mode !== 'multi') prefs.mode = 'basic';
+    prefs.names = (Array.isArray(prefs.names) ? prefs.names : []).slice(0, 8).map((n) => String(n ?? '').slice(0, 12));
     document.documentElement.style.setProperty('--stage', prefs.stage + 'px');
     document.documentElement.style.setProperty('--qsize', prefs.qsize + 'px');
     try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) { /* 무시 */ }

@@ -70,7 +70,8 @@
   .modebar .tabs { background: var(--panel2); }
   .modebar b { font-size: 20px; min-width: 28px; text-align: center; color: var(--text); }
   .pscore { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--panel2); margin-bottom: 6px; font-weight: 700; }
-  .pscore span:last-child { color: var(--muted); }
+  .pscore span:last-child { color: var(--muted); white-space: nowrap; }
+  .pscore input[type=text] { flex: 1; min-width: 0; margin-right: 10px; padding: 6px 10px; font-weight: 700; background: var(--panel); }
   .modal.wide { width: min(1600px, 100%); }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; margin: 10px 0 6px; }
   .qcard { background: var(--panel2); border: 3px solid transparent; border-radius: 20px; padding: 14px; text-align: center; }
@@ -214,7 +215,7 @@
         </div>
       </div>
       <div id="playerCard" class="card hidden">
-        <h2>학생별 점수</h2>
+        <h2>학생별 점수 (이름을 눌러 수정할 수 있어요)</h2>
         <div id="playerScores"></div>
       </div>
       <div class="card">
@@ -289,7 +290,7 @@
 
 <footer>물리 엔진: <a href="https://github.com/liabru/matter-js" target="_blank" rel="noopener">Matter.js</a> (MIT License, GitHub 오픈 소스)</footer>
 
-<script src="lib/matter.min.js?v=3"></script>
-<script src="game.js?v=3"></script>
+<script src="lib/matter.min.js?v=4"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>
