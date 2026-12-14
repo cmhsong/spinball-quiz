@@ -71,12 +71,15 @@
   let current = null; // 문제 창에 떠 있는 drawn 항목
   let ballR = 30;
   let dirty = false;  // 편집 후 게임 재구성이 필요한지
+  let multiOpen = false;   // 응용형 동시 풀이 창이 열려 있는지
+  let multiReveals = [];   // 응용형 창의 카드별 정답 보기 함수
 
   function newGame() {
     balls.forEach((b) => Composite.remove(engine.world, b.body));
     const valid = questions.filter((x) => x.q.trim() !== '');
     deck = valid.map((x, i) => ({ q: x.q.trim(), a: x.a.trim(), no: i + 1, color: colorOf(i, valid.length) }));
-    ballR = Math.max(11, Math.min(34, (R * 0.5) / Math.sqrt(Math.max(deck.length, 1))));
+    // 공 크기: 처음 크기보다 20% 크게
+    ballR = Math.max(13.2, Math.min(40.8, (R * 0.6) / Math.sqrt(Math.max(deck.length, 1))));
     balls = deck.map((item) => {
       const ang = Math.random() * Math.PI * 2;
       const dist = Math.sqrt(Math.random()) * (R - ballR - 12);
@@ -94,7 +97,7 @@
   }
 
   function spin() {
-    if (spinning || balls.length === 0 || current) return;
+    if (spinning || balls.length === 0 || current || multiOpen) return;
     spinning = true;
     spinUntil = performance.now() + 2600;
     setNotice('두구두구두구…');
@@ -103,14 +106,21 @@
 
   function pick() {
     spinning = false;
-    const i = Math.floor(Math.random() * balls.length);
-    const [ball] = balls.splice(i, 1);
-    Composite.remove(engine.world, ball.body);
-    const entry = { item: ball.item, status: null };
-    drawn.push(entry);
+    const multi = prefs.mode === 'multi';
+    // 기본형은 1개, 응용형은 학생 수만큼(남은 공이 모자라면 남은 만큼) 동시에 뽑음
+    const count = multi ? Math.min(prefs.players, balls.length) : 1;
+    const entries = [];
+    for (let p = 0; p < count; p++) {
+      const i = Math.floor(Math.random() * balls.length);
+      const [ball] = balls.splice(i, 1);
+      Composite.remove(engine.world, ball.body);
+      entries.push({ item: ball.item, status: null, player: multi ? p : null });
+    }
+    drawn.push(...entries);
     setNotice('');
     refreshUI();
-    openQuestion(entry);
+    if (multi) openMulti(entries);
+    else openQuestion(entries[0]);
   }
 
   /* ---------- 물리 갱신 + 그리기 ---------- */
@@ -195,6 +205,32 @@
     $('#sLeft').textContent = balls.length;
     $('#spinBtn').disabled = spinning || balls.length === 0;
 
+    const multi = prefs.mode === 'multi';
+    $('#modeBasic').classList.toggle('on', !multi);
+    $('#modeMulti').classList.toggle('on', multi);
+    $('#playerCtl').classList.toggle('hidden', !multi);
+    $('#playerCard').classList.toggle('hidden', !multi);
+    $('#plCount').textContent = prefs.players;
+    $('#guide').textContent = multi
+      ? '응용형: ① 학생 수 정하기 → ② [돌리기!] 누르면 학생 수만큼 공이 동시에 나옴 → ③ 각자 자기 문제 풀기'
+      : '기본형: ① [돌리기!] 누르기(스페이스바) → ② 나온 공의 문제 풀기 → ③ [확인]으로 정답 확인';
+    if (multi) {
+      const ps = $('#playerScores');
+      ps.textContent = '';
+      for (let p = 0; p < prefs.players; p++) {
+        const mine = drawn.filter((d) => d.player === p);
+        const row = document.createElement('div');
+        row.className = 'pscore';
+        const name = document.createElement('span');
+        name.textContent = playerName(p);
+        const sc = document.createElement('span');
+        sc.textContent = '⭕ ' + mine.filter((d) => d.status === 'correct').length
+          + '   ❌ ' + mine.filter((d) => d.status === 'wrong').length;
+        row.append(name, sc);
+        ps.appendChild(row);
+      }
+    }
+
     if (!spinning) {
       if (deck.length === 0) setNotice('문제가 없습니다. [문제 편집]에서 문제를 입력해 주세요.');
       else if (balls.length === 0) setNotice('🎉 모든 공을 뽑았습니다! [다시 시작]을 누르면 새 게임이 시작됩니다.');
@@ -212,7 +248,7 @@
       const b = document.createElement('button');
       b.className = 'chip' + (entry.status ? ' ' + entry.status : '');
       const mark = entry.status === 'correct' ? ' ⭕' : entry.status === 'wrong' ? ' ❌' : '';
-      b.textContent = entry.item.no + '번' + mark;
+      b.textContent = entry.item.no + '번' + (entry.player != null ? ' · ' + playerName(entry.player) : '') + mark;
       b.addEventListener('click', () => { if (!spinning) openQuestion(entry); });
       box.appendChild(b);
     }
@@ -257,12 +293,10 @@
     return arr;
   }
 
-  function buildTiles(item) {
-    const box = $('#tiles');
+  function buildTiles(item, box = $('#tiles'), input = $('#answerInput'), compact = false) {
     box.textContent = '';
     const answers = answersOf(item);
     if (answers.length === 0) return;
-    const input = $('#answerInput');
     const first = answers[0].replace(/\s/g, '');
     let chars;
     if (/^[0-9.\-]+$/.test(first)) {
@@ -287,8 +321,8 @@
       box.appendChild(b);
     };
     for (const c of chars) add(c, '', () => { input.value += c; });
-    add('⌫ 한 글자 지우기', 'fn', () => { input.value = [...input.value].slice(0, -1).join(''); });
-    add('모두 지우기', 'fn', () => { input.value = ''; });
+    add(compact ? '⌫' : '⌫ 한 글자 지우기', 'fn', () => { input.value = [...input.value].slice(0, -1).join(''); });
+    add(compact ? '지움' : '모두 지우기', 'fn', () => { input.value = ''; });
   }
 
   function checkAnswer() {
@@ -317,6 +351,105 @@
   function closeQuestion() {
     $('#overlay').classList.add('hidden');
     current = null;
+    refreshUI();
+  }
+
+  /* ---------- 응용형: 여러 학생 동시 풀이 ---------- */
+  const playerName = (p) => '학생 ' + (p + 1);
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function makeCard(entry) {
+    const card = el('div', 'qcard');
+    const head = el('div', 'head');
+    const ball = el('div', 'miniball', entry.item.no);
+    ball.style.background = entry.item.color;
+    head.append(ball, el('div', 'who', playerName(entry.player)));
+
+    const line = el('div', 'answer-line');
+    const input = el('input');
+    input.type = 'text';
+    input.placeholder = '정답 입력';
+    input.autocomplete = 'off';
+    const ok = el('button', 'btn primary', '확인');
+    line.append(input, ok);
+
+    const tiles = el('div', 'tiles');
+    const fb = el('div', 'feedback');
+    const reveal = el('button', 'btn small', '정답 보기');
+    const setFb = (t, c) => { fb.textContent = t; fb.className = 'feedback' + (c ? ' ' + c : ''); };
+    const mark = () => { card.className = 'qcard' + (entry.status ? ' ' + entry.status : ''); };
+
+    const hasAnswer = answersOf(entry.item).length > 0;
+    if (!hasAnswer) {
+      input.disabled = ok.disabled = reveal.disabled = true;
+      setFb('정답이 등록되지 않은 문제입니다.', 'info');
+    } else {
+      buildTiles(entry.item, tiles, input, true);
+    }
+
+    const check = () => {
+      const v = normalize(input.value);
+      if (!v) { setFb('정답을 입력해 주세요.', 'info'); return; }
+      if (answersOf(entry.item).some((a) => normalize(a) === v)) {
+        entry.status = 'correct';
+        setFb('⭕ 정답입니다!', 'ok');
+      } else {
+        if (entry.status !== 'correct') entry.status = 'wrong';
+        setFb('❌ 다시 도전해 보세요!', 'bad');
+      }
+      mark();
+      refreshUI();
+    };
+    const showAnswer = () => {
+      if (!hasAnswer) return;
+      if (entry.status === null) entry.status = 'wrong';
+      setFb('정답: ' + answersOf(entry.item).join(' / '), 'info');
+      mark();
+      refreshUI();
+    };
+    ok.addEventListener('click', check);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+    reveal.addEventListener('click', showAnswer);
+    multiReveals.push(showAnswer);
+
+    card.append(head, el('div', 'qtext', entry.item.q), line, tiles, fb, reveal);
+    return card;
+  }
+
+  function openMulti(entries) {
+    multiOpen = true;
+    multiReveals = [];
+    const box = $('#cards');
+    box.textContent = '';
+    for (const entry of entries) box.appendChild(makeCard(entry));
+    $('#overlayM').classList.remove('hidden');
+  }
+
+  function closeMulti() {
+    $('#overlayM').classList.add('hidden');
+    multiOpen = false;
+    refreshUI();
+  }
+
+  function setMode(mode) {
+    if (spinning || mode === prefs.mode) return;
+    if (drawn.length > 0 && !confirm('게임 방식을 바꾸면 처음부터 다시 시작합니다. 바꿀까요?')) return;
+    prefs.mode = mode;
+    applyPrefs();
+    setNotice('');
+    newGame();
+  }
+
+  function setPlayers(n) {
+    if (spinning) return;
+    prefs.players = n;
+    applyPrefs();
     refreshUI();
   }
 
@@ -442,13 +575,15 @@
 
   /* ---------- 화면 크기 · 글자 크기 ---------- */
   const PREF_KEY = 'spinball-prefs-v1';
-  const prefs = { stage: 520, qsize: 28 };
+  const prefs = { stage: 520, qsize: 28, mode: 'basic', players: 4 };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREF_KEY)) || {}); } catch (e) { /* 무시 */ }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || lo));
 
   function applyPrefs() {
     prefs.stage = clamp(prefs.stage, 280, 1160);
     prefs.qsize = clamp(prefs.qsize, 16, 96);
+    prefs.players = Math.round(clamp(prefs.players, 2, 8));
+    if (prefs.mode !== 'multi') prefs.mode = 'basic';
     document.documentElement.style.setProperty('--stage', prefs.stage + 'px');
     document.documentElement.style.setProperty('--qsize', prefs.qsize + 'px');
     try { localStorage.setItem(PREF_KEY, JSON.stringify(prefs)); } catch (e) { /* 무시 */ }
@@ -486,9 +621,10 @@
   $('#answerInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkAnswer(); });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && current) closeQuestion();
+    else if (e.key === 'Escape' && multiOpen) closeMulti();
     // 스페이스바로 돌리기 (입력 칸·버튼에 있을 때는 제외)
     const tag = e.target.tagName;
-    if (e.code === 'Space' && !current && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'BUTTON' && tag !== 'SUMMARY'
+    if (e.code === 'Space' && !current && !multiOpen && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'BUTTON' && tag !== 'SUMMARY'
         && !$('#viewGame').classList.contains('hidden')) {
       e.preventDefault();
       spin();
@@ -502,6 +638,14 @@
   $('#printBtn').addEventListener('click', () => printQuestions(false));
   $('#printAnsBtn').addEventListener('click', () => printQuestions(true));
   $('#bulkBtn').addEventListener('click', bulkAdd);
+  $('#modeBasic').addEventListener('click', () => setMode('basic'));
+  $('#modeMulti').addEventListener('click', () => setMode('multi'));
+  $('#plDown').addEventListener('click', () => setPlayers(prefs.players - 1));
+  $('#plUp').addEventListener('click', () => setPlayers(prefs.players + 1));
+  $('#fontDownM').addEventListener('click', () => { prefs.qsize -= 6; applyPrefs(); });
+  $('#fontUpM').addEventListener('click', () => { prefs.qsize += 6; applyPrefs(); });
+  $('#revealAllBtn').addEventListener('click', () => multiReveals.forEach((f) => f()));
+  $('#closeMBtn').addEventListener('click', closeMulti);
   $('#addBtn').addEventListener('click', addQuestion);
   $('#addBtn2').addEventListener('click', addQuestion);
   $('#exportBtn').addEventListener('click', exportFile);

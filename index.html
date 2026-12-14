@@ -66,6 +66,29 @@
   }
   .tile:active { background: var(--accent); color: var(--accent-ink); }
   .tile.fn { background: #3a2f55; font-size: 18px; }
+  .modebar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .modebar .tabs { background: var(--panel2); }
+  .modebar b { font-size: 20px; min-width: 28px; text-align: center; color: var(--text); }
+  .pscore { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--panel2); margin-bottom: 6px; font-weight: 700; }
+  .pscore span:last-child { color: var(--muted); }
+  .modal.wide { width: min(1600px, 100%); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; margin: 10px 0 6px; }
+  .qcard { background: var(--panel2); border: 3px solid transparent; border-radius: 20px; padding: 14px; text-align: center; }
+  .qcard.correct { border-color: var(--ok); }
+  .qcard.wrong { border-color: var(--bad); }
+  .qcard .head { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; }
+  .qcard .who { font-size: 20px; font-weight: 800; color: var(--accent); }
+  .miniball {
+    width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 900;
+    color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45); border: 3px solid rgba(255,255,255,.85);
+  }
+  .qcard .qtext { font-size: calc(var(--qsize) * 0.8); margin: 6px 0 14px; }
+  .qcard input[type=text] { background: var(--panel); font-size: 18px; text-align: center; }
+  .qcard .tiles { gap: 6px; margin-top: 10px; }
+  .qcard .tile { min-width: 46px; height: 46px; font-size: 20px; background: var(--panel); }
+  .qcard .tile.fn { background: #3a2f55; font-size: 16px; }
+  .qcard .feedback { font-size: 17px; min-height: 28px; margin: 10px 0 6px; }
+  .qcard .btn.small { padding: 8px 14px; font-size: 14px; background: var(--panel); }
   #printArea { display: none; }
   @media print {
     body { background: #fff; color: #000; }
@@ -130,6 +153,8 @@
   }
   .qtext { font-size: var(--qsize); font-weight: 800; line-height: 1.45; white-space: pre-wrap; word-break: keep-all; margin: 8px 0 22px; }
   .answer-line { display: flex; gap: 10px; }
+  .answer-line .btn { white-space: nowrap; flex-shrink: 0; }
+  .answer-line input { min-width: 0; }
   .answer-line input { font-size: 20px; text-align: center; }
   .feedback { min-height: 34px; margin: 16px 0 6px; font-size: 20px; font-weight: 800; }
   .feedback.ok { color: var(--ok); }
@@ -159,13 +184,25 @@
   <!-- 게임 -->
   <section id="viewGame" class="game">
     <div class="stage">
+      <div class="modebar">
+        <div class="tabs">
+          <button id="modeBasic" class="on" title="공을 한 개씩 뽑습니다">기본형</button>
+          <button id="modeMulti" title="여러 학생이 동시에 공을 뽑습니다">응용형</button>
+        </div>
+        <div id="playerCtl" class="tools hidden">
+          학생 수
+          <button id="plDown" class="btn">−</button>
+          <b id="plCount">4</b>
+          <button id="plUp" class="btn">＋</button>
+        </div>
+      </div>
       <canvas id="drum" aria-label="스핀볼 통"></canvas>
       <div class="controls">
         <button id="spinBtn" class="btn primary big">돌리기!</button>
         <button id="resetBtn" class="btn">다시 시작</button>
       </div>
       <div id="notice" class="notice"></div>
-      <div class="guide">① [돌리기!] 누르기(스페이스바) → ② 나온 공의 문제 풀기 → ③ [확인]으로 정답 확인</div>
+      <div id="guide" class="guide"></div>
     </div>
     <aside class="side">
       <div class="card">
@@ -175,6 +212,10 @@
           <div><b id="sWrong">0</b><small>오답</small></div>
           <div><b id="sLeft">0</b><small>남은 공</small></div>
         </div>
+      </div>
+      <div id="playerCard" class="card hidden">
+        <h2>학생별 점수</h2>
+        <div id="playerScores"></div>
       </div>
       <div class="card">
         <h2>뽑은 공 (누르면 문제를 다시 볼 수 있어요)</h2>
@@ -225,6 +266,21 @@
     <div class="modal-actions">
       <button id="revealBtn" class="btn">정답 보기</button>
       <button id="closeBtn" class="btn">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 응용형: 여러 문제 동시 풀이 창 -->
+<div id="overlayM" class="overlay hidden">
+  <div class="modal wide" role="dialog" aria-modal="true">
+    <div class="fontctl">문제 글자 크기
+      <button id="fontDownM" class="btn" title="글자 작게">가−</button>
+      <button id="fontUpM" class="btn" title="글자 크게">가＋</button>
+    </div>
+    <div id="cards" class="cards"></div>
+    <div class="modal-actions">
+      <button id="revealAllBtn" class="btn">모두 정답 보기</button>
+      <button id="closeMBtn" class="btn primary">닫기</button>
     </div>
   </div>
 </div>
