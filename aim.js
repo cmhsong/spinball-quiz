@@ -364,9 +364,10 @@
     }
   }
 
+  const DART_SCALE = 1.3; // 다트 크기: 처음보다 30% 크게
   function dart(x, y, s) {
     ctx.save();
-    ctx.translate(x, y); ctx.scale(s, s);
+    ctx.translate(x, y); ctx.scale(s * DART_SCALE, s * DART_SCALE);
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(13, 13);
     ctx.lineWidth = 4; ctx.strokeStyle = '#d9dde8'; ctx.lineCap = 'round'; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(13, 13); ctx.lineTo(24, 16); ctx.lineTo(21, 21); ctx.lineTo(16, 24); ctx.closePath();
