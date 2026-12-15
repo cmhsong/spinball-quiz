@@ -191,8 +191,7 @@
     Composite.remove(engine.world, t.body);
     sfx.hit();
     burst(t.body.position.x, t.body.position.y, t.item.color);
-    setNotice('🎯 ' + t.item.no + '번 과녁 명중!');
-    reveal(t.item, 550);
+    reveal(t.item, '🎯 ' + t.item.no + '번 과녁 명중!');
   }
 
   /* ---------- 다트 던지기 ---------- */
@@ -233,33 +232,45 @@
       refreshUI();
       return;
     }
-    let item;
+    let item, msg;
     if (d <= BULL) {
       item = rest[Math.floor(Math.random() * rest.length)];
-      setNotice('🎯 정중앙 명중! 행운의 문제 ' + item.no + '번!');
+      msg = '🎯 정중앙 명중! 행운의 문제 ' + item.no + '번!';
     } else {
       const step = (Math.PI * 2) / rest.length;
       const ang = ((Math.atan2(y - C, x - C) + Math.PI / 2 - boardRot) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
       item = rest[Math.min(rest.length - 1, Math.floor(ang / step))];
-      setNotice('🎯 ' + item.no + '번 칸 명중!');
+      msg = '🎯 ' + item.no + '번 칸 명중!';
     }
     sfx.hit();
     burst(x, y, item.color);
-    reveal(item, 750);
+    reveal(item, msg);
   }
 
-  // 맞힌 문제를 잠시 뒤 문제 창으로 띄움
-  function reveal(item, delay) {
+  // 맞힌 번호를 확인할 시간(5초)을 준 뒤 문제 창을 띄움
+  const REVEAL_MS = 5000;
+  let pending = null; // 확인 시간 동안 보여 줄 {item, until}
+  const secondsLeft = () => Math.max(1, Math.ceil((pending.until - performance.now()) / 1000));
+
+  function reveal(item, msg) {
     busy = true;
     const entry = { item, status: null };
+    pending = { item, until: performance.now() + REVEAL_MS };
+    const show = () => { if (pending) setNotice(msg + ' ' + secondsLeft() + '초 뒤에 문제가 나옵니다.'); };
+    show();
+    const timer = setInterval(show, 250);
+    refreshUI();
     setTimeout(() => {
+      clearInterval(timer);
+      setNotice(msg);
+      pending = null;
       busy = false;
       done.add(item);
       drawn.push(entry);
       if (IS_DART) marks = [];
       refreshUI();
       openQuestion(entry);
-    }, delay);
+    }, REVEAL_MS);
   }
 
   /* ---------- 그리기 ---------- */
@@ -306,7 +317,8 @@
     drawParticles();
 
     if (deck.length > 0 && targets.length === 0 && !busy) centerText('모든 과녁을 맞혔습니다!');
-    if (pointer && !current) crosshair(pointer.x, pointer.y, '#ffc83d');
+    if (pointer && !current && !pending) crosshair(pointer.x, pointer.y, '#ffc83d');
+    drawPending();
     ctx.restore();
   }
 
@@ -369,6 +381,7 @@
       const p = aimPoint();
       crosshair(p.x, p.y, '#fff');
     }
+    drawPending();
   }
 
   const DART_SCALE = 1.3 * 1.2; // 다트 크기: 처음보다 30% 키운 뒤 다시 20% 더 크게
@@ -396,6 +409,32 @@
     ctx.restore();
   }
 
+  // 확인 시간 동안 맞힌 번호를 크게 보여 줌
+  function drawPending() {
+    if (!pending) return;
+    const { item } = pending;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 18;
+    ctx.beginPath(); ctx.arc(C, C, 82, 0, Math.PI * 2);
+    ctx.fillStyle = item.color; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 7; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 6;
+    ctx.font = `900 ${item.no > 99 ? 58 : 80}px "Malgun Gothic", sans-serif`;
+    ctx.fillText(item.no + '번', C, C + 3);
+    ctx.shadowBlur = 0;
+    const label = secondsLeft() + '초 뒤에 문제가 나옵니다';
+    ctx.font = '800 20px "Malgun Gothic", sans-serif';
+    const w = ctx.measureText(label).width + 36;
+    ctx.beginPath(); ctx.roundRect(C - w / 2, C + 100, w, 40, 20);
+    ctx.fillStyle = 'rgba(10,18,38,.88)'; ctx.fill();
+    ctx.fillStyle = '#ffc83d';
+    ctx.fillText(label, C, C + 121);
+    ctx.restore();
+  }
+
   function centerText(text) {
     ctx.fillStyle = '#fff'; ctx.font = '800 26px "Malgun Gothic", sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -417,7 +456,7 @@
 
   function tick() {
     if (IS_DART) {
-      if (!current) boardRot = (boardRot + (STEP / 1000) * ROT_SPEED[prefs.speed]) % (Math.PI * 2);
+      if (!current && !busy) boardRot = (boardRot + (STEP / 1000) * ROT_SPEED[prefs.speed]) % (Math.PI * 2);
       if (!flight && !busy && !current) {
         aimT += (STEP / 1000) * AIM_SPEED[prefs.speed];
       }
