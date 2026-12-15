@@ -199,6 +199,8 @@
   const RB = 215, BULL = 26;
   const AIM_SPEED = [0.55, 1, 1.7];
   let aimT = 0;         // 조준점이 움직인 시간(초)
+  let boardRot = 0;     // 다트판이 돌아간 각도(라디안)
+  const ROT_SPEED = [0.25, 0.5, 0.9]; // 초당 회전 각도
   let flight = null;    // 날아가는 다트 {x, y, start}
   const FLIGHT_MS = 300;
 
@@ -222,9 +224,10 @@
     const { x, y } = flight;
     flight = null;
     sfx.thunk();
-    marks.push({ x, y });
     const rest = remaining();
     const d = Math.hypot(x - C, y - C);
+    // 판에 꽂힌 다트는 판과 함께 돌도록 꽂힌 순간의 판 각도를 기억
+    marks.push({ x, y, rot0: boardRot, onBoard: d <= RB });
     if (d > RB) {
       setNotice('과녁 밖으로 나갔어요! 다시 던져 보세요.');
       refreshUI();
@@ -236,7 +239,7 @@
       setNotice('🎯 정중앙 명중! 행운의 문제 ' + item.no + '번!');
     } else {
       const step = (Math.PI * 2) / rest.length;
-      const ang = ((Math.atan2(y - C, x - C) + Math.PI / 2) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const ang = ((Math.atan2(y - C, x - C) + Math.PI / 2 - boardRot) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
       item = rest[Math.min(rest.length - 1, Math.floor(ang / step))];
       setNotice('🎯 ' + item.no + '번 칸 명중!');
     }
@@ -322,7 +325,7 @@
     }
     const step = (Math.PI * 2) / Math.max(n, 1);
     rest.forEach((item, i) => {
-      const a0 = -Math.PI / 2 + i * step, a1 = a0 + step;
+      const a0 = -Math.PI / 2 + boardRot + i * step, a1 = a0 + step;
       ctx.beginPath(); ctx.moveTo(C, C); ctx.arc(C, C, RB, a0, a1); ctx.closePath();
       ctx.fillStyle = item.color; ctx.fill();
       // 다트판 느낌의 안쪽 띠
@@ -336,7 +339,7 @@
       }
     });
     rest.forEach((item, i) => {
-      const mid = -Math.PI / 2 + (i + 0.5) * step;
+      const mid = -Math.PI / 2 + boardRot + (i + 0.5) * step;
       const lr = Math.max(9, Math.min(24, (RB * 0.72 * step) / 2.6));
       numberLabel(C + Math.cos(mid) * RB * 0.72, C + Math.sin(mid) * RB * 0.72, lr, item.no);
     });
@@ -352,7 +355,11 @@
       centerText('모든 문제를 풀었습니다!');
     }
 
-    for (const m of marks) dart(m.x, m.y, 1);
+    for (const m of marks) {
+      if (!m.onBoard) { dart(m.x, m.y, 1); continue; }
+      const da = boardRot - m.rot0, dx = m.x - C, dy = m.y - C;
+      dart(C + dx * Math.cos(da) - dy * Math.sin(da), C + dx * Math.sin(da) + dy * Math.cos(da), 1);
+    }
     drawParticles();
 
     if (flight) {
@@ -364,7 +371,7 @@
     }
   }
 
-  const DART_SCALE = 1.3; // 다트 크기: 처음보다 30% 크게
+  const DART_SCALE = 1.3 * 1.2; // 다트 크기: 처음보다 30% 키운 뒤 다시 20% 더 크게
   function dart(x, y, s) {
     ctx.save();
     ctx.translate(x, y); ctx.scale(s * DART_SCALE, s * DART_SCALE);
@@ -410,6 +417,7 @@
 
   function tick() {
     if (IS_DART) {
+      if (!current) boardRot = (boardRot + (STEP / 1000) * ROT_SPEED[prefs.speed]) % (Math.PI * 2);
       if (!flight && !busy && !current) {
         aimT += (STEP / 1000) * AIM_SPEED[prefs.speed];
       }
@@ -611,10 +619,10 @@
   /* ---------- 게임별 문구 ---------- */
   $('#title').textContent = IS_DART ? '다트 던지기 퀴즈' : '과녁 맞추기 퀴즈';
   $('#leftLabel').textContent = IS_DART ? '남은 칸' : '남은 과녁';
-  $('#speedLabel').textContent = IS_DART ? '조준점 속도' : '과녁 속도';
+  $('#speedLabel').textContent = IS_DART ? '회전·조준 속도' : '과녁 속도';
   $('#throwBtn').classList.toggle('hidden', !IS_DART);
   $('#guide').textContent = IS_DART
-    ? '① 움직이는 조준점을 보고 [던지기!] 누르기(스페이스바·화면 터치) → ② 다트가 꽂힌 칸의 문제 풀기 → ③ [확인]으로 정답 확인'
+    ? '① 돌아가는 다트판과 움직이는 조준점을 보고 [던지기!] 누르기(스페이스바·화면 터치) → ② 다트가 꽂힌 칸의 문제 풀기 → ③ [확인]으로 정답 확인'
     : '① 움직이는 과녁을 터치(클릭)해서 맞히기 → ② 맞힌 과녁의 문제 풀기 → ③ [확인]으로 정답 확인';
   $(IS_DART ? '#navDart' : '#navTarget').classList.add('on');
 
