@@ -550,7 +550,9 @@
     if (answers.length === 0) return;
     const first = answers[0].replace(/\s/g, '');
     let chars;
-    if (/^[0-9.\-]+$/.test(first)) {
+    if (/^[OX]$/i.test(first)) {
+      chars = ['O', 'X']; // O/X 문제
+    } else if (/^[0-9.\-]+$/.test(first)) {
       chars = '1234567890'.split('');
       for (const c of '.-') if (first.includes(c)) chars.push(c);
     } else {
@@ -623,7 +625,38 @@
     refreshUI();
   }
 
+  /* ---------- 문제 인쇄 ---------- */
+  function printQuestions(withAnswers) {
+    const list = loadQuestions().filter((x) => x.q.trim() !== '');
+    if (list.length === 0) { alert('인쇄할 문제가 없습니다.'); return; }
+    const area = $('#printArea');
+    area.textContent = '';
+    const h = document.createElement('h1');
+    h.textContent = '퀴즈 문제' + (withAnswers ? ' (정답 포함)' : '');
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = withAnswers ? '총 ' + list.length + '문제' : '학년 ___ 반 ___ 번호 ___ 이름 ____________   (총 ' + list.length + '문제)';
+    const ol = document.createElement('ol');
+    for (const x of list) {
+      const li = document.createElement('li');
+      li.textContent = x.q.trim();
+      const s = document.createElement('span');
+      if (withAnswers) {
+        s.className = 'pa';
+        s.textContent = '정답: ' + (x.a.split('|').map((t) => t.trim()).filter(Boolean).join(' / ') || '(없음)');
+      } else {
+        s.className = 'blank';
+      }
+      li.appendChild(s);
+      ol.appendChild(li);
+    }
+    area.append(h, meta, ol);
+    window.print();
+  }
+
   /* ---------- 이벤트 연결 ---------- */
+  $('#gPrint').addEventListener('click', () => printQuestions(false));
+  $('#gPrintAns').addEventListener('click', () => printQuestions(true));
   canvas.addEventListener('pointerdown', (e) => {
     if (IS_DART) throwDart();
     else { const p = toCanvas(e); shoot(p.x, p.y); }

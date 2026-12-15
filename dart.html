@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>다트 던지기 퀴즈</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body data-game="dart">
 <header>
@@ -56,6 +56,14 @@
         <h2>맞힌 문제 (누르면 문제를 다시 볼 수 있어요)</h2>
         <div id="history" class="history"></div>
       </div>
+      <div class="card">
+        <h2>문제 도구</h2>
+        <div class="toolbtns">
+          <button id="gPrint" class="btn">🖨 문제지 인쇄</button>
+          <button id="gPrintAns" class="btn">🖨 정답 포함 인쇄</button>
+          <a class="btn" href="index.html#similar">✨ 유사 문제 만들기</a>
+        </div>
+      </div>
     </aside>
   </section>
 </main>
@@ -82,9 +90,11 @@
   </div>
 </div>
 
+<div id="printArea"></div>
+
 <footer>물리 엔진: <a href="https://github.com/liabru/matter-js" target="_blank" rel="noopener">Matter.js</a> (MIT License, GitHub 오픈 소스)</footer>
 
 <script src="lib/matter.min.js?v=7"></script>
-<script src="aim.js?v=10"></script>
+<script src="aim.js?v=11"></script>
 </body>
 </html>

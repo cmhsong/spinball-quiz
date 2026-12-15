@@ -439,7 +439,9 @@
     if (answers.length === 0) return;
     const first = answers[0].replace(/\s/g, '');
     let chars;
-    if (/^[0-9.\-]+$/.test(first)) {
+    if (/^[OX]$/i.test(first)) {
+      chars = ['O', 'X']; // O/X 문제
+    } else if (/^[0-9.\-]+$/.test(first)) {
       // 숫자 답은 숫자판
       chars = '1234567890'.split('');
       for (const c of '.-') if (first.includes(c)) chars.push(c);
@@ -685,13 +687,13 @@
   }
 
   /* ---------- 문제 인쇄 ---------- */
-  function printQuestions(withAnswers) {
-    const list = questions.filter((x) => x.q.trim() !== '');
+  function printQuestions(withAnswers, src, title) {
+    const list = (src || questions).filter((x) => x.q.trim() !== '');
     if (list.length === 0) { alert('인쇄할 문제가 없습니다.'); return; }
     const area = $('#printArea');
     area.textContent = '';
     const h = document.createElement('h1');
-    h.textContent = withAnswers ? '스핀볼 퀴즈 문제 (정답 포함)' : '스핀볼 퀴즈 문제';
+    h.textContent = (title || '퀴즈 문제') + (withAnswers ? ' (정답 포함)' : '');
     const meta = document.createElement('div');
     meta.className = 'meta';
     meta.textContent = withAnswers ? '총 ' + list.length + '문제' : '학년 ___ 반 ___ 번호 ___ 이름 ____________   (총 ' + list.length + '문제)';
@@ -738,6 +740,77 @@
     else if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
   }
 
+  /* ---------- 유사 문제 만들기 ---------- */
+  let simItems = []; // [{type, q, a, on}]
+
+  function makeSimilar() {
+    const types = ['num', 'ox', 'cho', 'mix'].filter((t) => $('#sim_' + t).checked);
+    if (types.length === 0) { alert('만들 문제 유형을 하나 이상 골라 주세요.'); return; }
+    simItems = SimilarQuiz.generate(questions, types).map((x) => ({ ...x, on: true }));
+    renderSim(true);
+  }
+
+  function renderSim(justMade) {
+    const box = $('#simList');
+    box.textContent = '';
+    $('#simActions').classList.toggle('hidden', simItems.length === 0);
+    if (simItems.length === 0) {
+      if (justMade) {
+        const p = document.createElement('p');
+        p.textContent = '만들 수 있는 유사 문제가 없습니다. 문제와 정답이 입력되어 있는지 확인해 주세요.';
+        box.appendChild(p);
+      }
+      return;
+    }
+    for (const it of simItems) {
+      const row = document.createElement('div');
+      row.className = 'simrow';
+      const lab = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = it.on;
+      cb.addEventListener('change', () => { it.on = cb.checked; });
+      lab.appendChild(cb);
+      const tag = document.createElement('span');
+      tag.className = 'simtag';
+      tag.textContent = SimilarQuiz.NAMES[it.type];
+      const body = document.createElement('div');
+      body.textContent = it.q;
+      const ans = document.createElement('small');
+      ans.textContent = '정답: ' + it.a.split('|')[0];
+      body.appendChild(ans);
+      row.append(lab, tag, body);
+      box.appendChild(row);
+    }
+  }
+
+  const simChosen = () => simItems.filter((x) => x.on);
+
+  function addSimilar() {
+    const chosen = simChosen();
+    if (chosen.length === 0) { alert('추가할 문제를 선택해 주세요.'); return; }
+    questions = questions.filter((x) => x.q.trim() !== '' || x.a.trim() !== '');
+    questions.push(...chosen.map(({ q, a }) => ({ q, a })));
+    simItems = simItems.filter((x) => !x.on);
+    changed();
+    renderRows();
+    renderSim(false);
+    alert(chosen.length + '개의 유사 문제를 문제 목록에 추가했습니다.');
+  }
+
+  function printSimilar(withAnswers) {
+    const chosen = simChosen();
+    if (chosen.length === 0) { alert('인쇄할 문제를 선택해 주세요.'); return; }
+    printQuestions(withAnswers, chosen, '유사 문제');
+  }
+
+  function openSimilar() {
+    if (spinning) return;
+    showTab('edit');
+    $('#simPanel').open = true;
+    $('#simPanel').scrollIntoView({ block: 'start' });
+  }
+
   /* ---------- 탭 ---------- */
   function showTab(name) {
     const game = name === 'game';
@@ -781,6 +854,13 @@
   $('#printBtn').addEventListener('click', () => printQuestions(false));
   $('#printAnsBtn').addEventListener('click', () => printQuestions(true));
   $('#bulkBtn').addEventListener('click', bulkAdd);
+  $('#simMake').addEventListener('click', makeSimilar);
+  $('#simAdd').addEventListener('click', addSimilar);
+  $('#simPrint').addEventListener('click', () => printSimilar(false));
+  $('#simPrintAns').addEventListener('click', () => printSimilar(true));
+  $('#gPrint').addEventListener('click', () => printQuestions(false));
+  $('#gPrintAns').addEventListener('click', () => printQuestions(true));
+  $('#gSimilar').addEventListener('click', openSimilar);
   $('#refillBtn').addEventListener('click', () => {
     if (spinning) return;
     used.clear();
@@ -822,5 +902,6 @@
   newGame();
   // 다른 게임의 [문제 편집] 버튼으로 들어온 경우 편집 화면부터 보여 줌
   if (location.hash === '#edit') showTab('edit');
+  if (location.hash === '#similar') openSimilar();
   requestAnimationFrame(frame);
 })();

@@ -92,6 +92,16 @@
   .gamenav a.on { background: var(--panel2); color: var(--accent); }
   .tabs a.tablink { color: var(--accent-ink); background: var(--accent); font-weight: 700; padding: 9px 20px; border-radius: 999px; text-decoration: none; }
   #board { cursor: crosshair; touch-action: manipulation; border-radius: 22px; }
+  .toolbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+  a.btn { text-decoration: none; display: inline-block; }
+  .simtypes { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 12px; font-weight: 700; }
+  .simtypes label, .simrow label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .simtypes input, .simrow input { width: 20px; height: 20px; accent-color: var(--accent); }
+  #simList { margin-top: 12px; }
+  .simrow { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px; background: var(--panel2); border-radius: 12px; margin-bottom: 6px; }
+  .simtag { font-size: 12px; font-weight: 800; color: var(--accent-ink); background: var(--accent); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+  .simrow small { display: block; color: var(--muted); margin-top: 2px; }
+  #simActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   #printArea { display: none; }
   @media print {
     body { background: #fff; color: #000; }
