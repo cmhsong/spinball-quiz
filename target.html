@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>과녁 맞추기 퀴즈</title>
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body data-game="target">
+<header>
+  <h1>🎯 <span id="title">과녁 맞추기 퀴즈</span></h1>
+  <nav class="gamenav">
+    <a href="index.html">🎱 스핀볼</a>
+    <a id="navTarget" href="target.html">🎯 과녁 맞추기</a>
+    <a id="navDart" href="dart.html">📍 다트 던지기</a>
+  </nav>
+  <div class="tools">
+    화면
+    <button id="stageDown" class="btn" title="게임 화면 작게">−</button>
+    <button id="stageUp" class="btn" title="게임 화면 크게">＋</button>
+    <button id="fullBtn" class="btn" title="전체 화면">⛶ 전체 화면</button>
+    <button id="soundBtn" class="btn" title="소리 켜기/끄기">🔊 소리 켜짐</button>
+  </div>
+  <nav class="tabs">
+    <a class="tablink" href="index.html#edit">문제 편집</a>
+  </nav>
+</header>
+
+<main>
+  <section class="game">
+    <div class="stage">
+      <div class="modebar">
+        <div class="tools">
+          <span id="speedLabel">속도</span>
+          <button id="speedBtn" class="btn" title="누를 때마다 속도가 바뀝니다">보통</button>
+        </div>
+      </div>
+      <canvas id="board" aria-label="게임 판"></canvas>
+      <div class="controls">
+        <button id="throwBtn" class="btn primary big hidden">던지기!</button>
+        <button id="resetBtn" class="btn">다시 시작</button>
+      </div>
+      <div id="notice" class="notice"></div>
+      <div id="guide" class="guide"></div>
+    </div>
+    <aside class="side">
+      <div class="card">
+        <h2>점수판</h2>
+        <div class="score">
+          <div><b id="sCorrect">0</b><small>정답</small></div>
+          <div><b id="sWrong">0</b><small>오답</small></div>
+          <div><b id="sLeft">0</b><small id="leftLabel">남은 문제</small></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>맞힌 문제 (누르면 문제를 다시 볼 수 있어요)</h2>
+        <div id="history" class="history"></div>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<!-- 문제 창 -->
+<div id="overlay" class="overlay hidden">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="fontctl">문제 글자 크기
+      <button id="fontDown" class="btn" title="글자 작게">가−</button>
+      <button id="fontUp" class="btn" title="글자 크게">가＋</button>
+    </div>
+    <div id="bigBall" class="bigball">1</div>
+    <div id="qText" class="qtext"></div>
+    <div class="answer-line">
+      <input id="answerInput" type="text" placeholder="정답을 입력하세요" autocomplete="off">
+      <button id="checkBtn" class="btn primary">확인</button>
+    </div>
+    <div id="tiles" class="tiles"></div>
+    <div id="feedback" class="feedback"></div>
+    <div class="modal-actions">
+      <button id="revealBtn" class="btn">정답 보기</button>
+      <button id="closeBtn" class="btn">닫기</button>
+    </div>
+  </div>
+</div>
+
+<footer>물리 엔진: <a href="https://github.com/liabru/matter-js" target="_blank" rel="noopener">Matter.js</a> (MIT License, GitHub 오픈 소스)</footer>
+
+<script src="lib/matter.min.js?v=7"></script>
+<script src="aim.js?v=7"></script>
+</body>
+</html>

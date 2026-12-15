@@ -820,5 +820,7 @@
 
   applyPrefs();
   newGame();
+  // 다른 게임의 [문제 편집] 버튼으로 들어온 경우 편집 화면부터 보여 줌
+  if (location.hash === '#edit') showTab('edit');
   requestAnimationFrame(frame);
 })();

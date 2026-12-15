@@ -90,6 +90,15 @@
   .qcard .tile.fn { background: #3a2f55; font-size: 16px; }
   .qcard .feedback { font-size: 17px; min-height: 28px; margin: 10px 0 6px; }
   .qcard .btn.small { padding: 8px 14px; font-size: 14px; background: var(--panel); }
+  .gamenav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .gamenav a {
+    padding: 8px 14px; border-radius: 999px; background: var(--panel); color: var(--muted);
+    font-weight: 700; font-size: 14px; text-decoration: none;
+  }
+  .gamenav a:hover { color: var(--text); }
+  .gamenav a.on { background: var(--panel2); color: var(--accent); }
+  .tabs a.tablink { color: var(--accent-ink); background: var(--accent); font-weight: 700; padding: 9px 20px; border-radius: 999px; text-decoration: none; }
+  #board { cursor: crosshair; touch-action: manipulation; border-radius: 22px; }
   #printArea { display: none; }
   @media print {
     body { background: #fff; color: #000; }
@@ -169,6 +178,11 @@
 <body>
 <header>
   <h1>🎱 <span>스핀볼</span> 퀴즈</h1>
+  <nav class="gamenav">
+    <a class="on" href="index.html">🎱 스핀볼</a>
+    <a href="target.html">🎯 과녁 맞추기</a>
+    <a href="dart.html">📍 다트 던지기</a>
+  </nav>
   <div class="tools">
     화면
     <button id="stageDown" class="btn" title="게임 화면 작게">−</button>
@@ -292,7 +306,7 @@
 
 <footer>물리 엔진: <a href="https://github.com/liabru/matter-js" target="_blank" rel="noopener">Matter.js</a> (MIT License, GitHub 오픈 소스)</footer>
 
-<script src="lib/matter.min.js?v=6"></script>
-<script src="game.js?v=6"></script>
+<script src="lib/matter.min.js?v=7"></script>
+<script src="game.js?v=7"></script>
 </body>
 </html>
